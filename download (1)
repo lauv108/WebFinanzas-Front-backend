@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { Line, Bar, Doughnut } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend, Filler } from 'chart.js';
+import { useTransacciones, useCategorias, useMoneda } from '../hooks/useCustomHooks';
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend, Filler);
+
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+export default function Resumen() {
+  const [year, setYear]     = useState(new Date().getFullYear());
+  const { data }            = useTransacciones();
+  const categorias           = useCategorias();
+  const formatCOP            = useMoneda();
+
+  const txYear = data.filter(t => t.fecha?.startsWith(String(year)));
+
+  // Ingresos vs gastos por mes
+  const porMes = Array.from({ length: 12 }, (_, i) => {
+    const m = String(i + 1).padStart(2, '0');
+    const tx = txYear.filter(t => t.fecha?.slice(5, 7) === m);
+    return {
+      ingresos: tx.filter(t => t.tipo === 'ingreso').reduce((s, t) => s + t.monto, 0),
+      gastos:   tx.filter(t => t.tipo === 'gasto').reduce((s, t) => s + t.monto, 0),
+    };
+  });
+
+  const lineData = {
+    labels: MESES,
+    datasets: [
+      { label: 'Ingresos', data: porMes.map(m => m.ingresos), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.4, pointRadius: 4 },
+      { label: 'Gastos',   data: porMes.map(m => m.gastos),   borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)',  fill: true, tension: 0.4, pointRadius: 4 },
+    ]
+  };
+
+  // Gastos por categoría
+  const catMap = {};
+  txYear.filter(t => t.tipo === 'gasto').forEach(t => {
+    catMap[t.categoriaId] = (catMap[t.categoriaId] || 0) + t.monto;
+  });
+  const topCats = Object.entries(catMap)
+    .map(([id, total]) => ({ cat: categorias.find(c => c.id === id), total }))
+    .filter(x => x.cat)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 8);
+
+  const doughData = {
+    labels: topCats.map(x => `${x.cat.icono} ${x.cat.nombre}`),
+    datasets: [{ data: topCats.map(x => x.total), backgroundColor: topCats.map(x => x.cat.color), borderWidth: 0, hoverOffset: 8 }]
+  };
+
+  const barData = {
+    labels: topCats.map(x => x.cat.nombre),
+    datasets: [{ label: 'Gasto total', data: topCats.map(x => x.total), backgroundColor: topCats.map(x => x.cat.color), borderRadius: 6 }]
+  };
+
+  const totalIngresos = txYear.filter(t => t.tipo === 'ingreso').reduce((s, t) => s + t.monto, 0);
+  const totalGastos   = txYear.filter(t => t.tipo === 'gasto').reduce((s, t) => s + t.monto, 0);
+  const chartOpts     = { responsive: true, plugins: { legend: { labels: { color: '#8fa3c0', font: { size: 11 } } } }, scales: { x: { ticks: { color: '#8fa3c0' }, grid: { color: '#1e2d45' } }, y: { ticks: { color: '#8fa3c0' }, grid: { color: '#1e2d45' } } } };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">📈 Resumen anual</h1>
+          <p className="page-sub">Análisis completo de tu actividad financiera</p>
+        </div>
+        <select className="form-select" style={{ width: 140 }} value={year}
+          onChange={e => setYear(Number(e.target.value))}>
+          {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+
+      <div className="grid-3" style={{ marginBottom: 24 }}>
+        <div className="card">
+          <p className="card-title">Ingresos {year}</p>
+          <p className="card-value green">{formatCOP(totalIngresos)}</p>
+        </div>
+        <div className="card">
+          <p className="card-title">Gastos {year}</p>
+          <p className="card-value red">{formatCOP(totalGastos)}</p>
+        </div>
+        <div className="card">
+          <p className="card-title">Balance {year}</p>
+          <p className={`card-value ${(totalIngresos - totalGastos) >= 0 ? 'green' : 'red'}`}>
+            {formatCOP(totalIngresos - totalGastos)}
+          </p>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 24 }}>
+        <h3 style={{ marginBottom: 16, fontWeight: 700 }}>📉 Ingresos vs Gastos — {year}</h3>
+        <Line data={lineData} options={chartOpts}/>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <h3 style={{ marginBottom: 16, fontWeight: 700 }}>🎯 Distribución de gastos</h3>
+          {topCats.length ? <Doughnut data={doughData} options={{ responsive: true, plugins: { legend: { position: 'right', labels: { color: '#8fa3c0', font: { size: 11 } } } } }}/> : <p style={{ color: 'var(--text3)', textAlign: 'center', padding: '40px 0' }}>Sin gastos en {year}</p>}
+        </div>
+        <div className="card">
+          <h3 style={{ marginBottom: 16, fontWeight: 700 }}>🏆 Top categorías de gasto</h3>
+          {topCats.length ? <Bar data={barData} options={chartOpts}/> : <p style={{ color: 'var(--text3)', textAlign: 'center', padding: '40px 0' }}>Sin datos</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

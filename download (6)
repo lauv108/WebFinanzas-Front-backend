@@ -1,0 +1,103 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Base de datos en memoria — simula MongoDB sin necesitar configuración extra.
+// En producción reemplazar con MongoDB Atlas cambiando las funciones CRUD.
+// ─────────────────────────────────────────────────────────────────────────────
+const { v4: uuidv4 } = require('uuid');
+
+const db = {
+  usuarios: [],
+  transacciones: [],
+  presupuestos: [],
+  categorias: [
+    { id: 'cat-1', nombre: 'Alimentación',    tipo: 'gasto',   icono: '🍔', color: '#ef4444' },
+    { id: 'cat-2', nombre: 'Transporte',      tipo: 'gasto',   icono: '🚗', color: '#f97316' },
+    { id: 'cat-3', nombre: 'Salud',           tipo: 'gasto',   icono: '💊', color: '#ec4899' },
+    { id: 'cat-4', nombre: 'Entretenimiento', tipo: 'gasto',   icono: '🎮', color: '#8b5cf6' },
+    { id: 'cat-5', nombre: 'Educación',       tipo: 'gasto',   icono: '📚', color: '#3b82f6' },
+    { id: 'cat-6', nombre: 'Vivienda',        tipo: 'gasto',   icono: '🏠', color: '#06b6d4' },
+    { id: 'cat-7', nombre: 'Ropa',            tipo: 'gasto',   icono: '👗', color: '#d946ef' },
+    { id: 'cat-8', nombre: 'Servicios',       tipo: 'gasto',   icono: '💡', color: '#eab308' },
+    { id: 'cat-9', nombre: 'Salario',         tipo: 'ingreso', icono: '💰', color: '#22c55e' },
+    { id: 'cat-10', nombre: 'Freelance',      tipo: 'ingreso', icono: '💻', color: '#10b981' },
+    { id: 'cat-11', nombre: 'Inversiones',    tipo: 'ingreso', icono: '📈', color: '#14b8a6' },
+    { id: 'cat-12', nombre: 'Otros ingresos', tipo: 'ingreso', icono: '✨', color: '#a3e635' },
+    { id: 'cat-13', nombre: 'Otros gastos',   tipo: 'gasto',   icono: '📦', color: '#94a3b8' },
+  ]
+};
+
+// ─── Helpers generales ────────────────────────────────────────────────────────
+const newId = () => uuidv4();
+const now   = () => new Date().toISOString();
+
+// ─── Usuarios ─────────────────────────────────────────────────────────────────
+const usuarios = {
+  findByEmail: (email) => db.usuarios.find(u => u.email === email),
+  findById:    (id)    => db.usuarios.find(u => u.id === id),
+  create: (data) => {
+    const user = { id: newId(), creadoEn: now(), ...data };
+    db.usuarios.push(user);
+    return user;
+  }
+};
+
+// ─── Transacciones ────────────────────────────────────────────────────────────
+const transacciones = {
+  findByUser: (userId, filtros = {}) => {
+    let lista = db.transacciones.filter(t => t.userId === userId);
+    if (filtros.tipo)       lista = lista.filter(t => t.tipo === filtros.tipo);
+    if (filtros.categoriaId) lista = lista.filter(t => t.categoriaId === filtros.categoriaId);
+    if (filtros.desde)      lista = lista.filter(t => t.fecha >= filtros.desde);
+    if (filtros.hasta)      lista = lista.filter(t => t.fecha <= filtros.hasta);
+    return lista.sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+  },
+  findById: (id, userId) => db.transacciones.find(t => t.id === id && t.userId === userId),
+  create: (userId, data) => {
+    const t = { id: newId(), userId, creadoEn: now(), ...data };
+    db.transacciones.push(t);
+    return t;
+  },
+  update: (id, userId, data) => {
+    const idx = db.transacciones.findIndex(t => t.id === id && t.userId === userId);
+    if (idx === -1) return null;
+    db.transacciones[idx] = { ...db.transacciones[idx], ...data, actualizadoEn: now() };
+    return db.transacciones[idx];
+  },
+  delete: (id, userId) => {
+    const idx = db.transacciones.findIndex(t => t.id === id && t.userId === userId);
+    if (idx === -1) return false;
+    db.transacciones.splice(idx, 1);
+    return true;
+  }
+};
+
+// ─── Presupuestos ─────────────────────────────────────────────────────────────
+const presupuestos = {
+  findByUser: (userId) => db.presupuestos.filter(p => p.userId === userId),
+  findById:   (id, userId) => db.presupuestos.find(p => p.id === id && p.userId === userId),
+  create: (userId, data) => {
+    const p = { id: newId(), userId, creadoEn: now(), ...data };
+    db.presupuestos.push(p);
+    return p;
+  },
+  update: (id, userId, data) => {
+    const idx = db.presupuestos.findIndex(p => p.id === id && p.userId === userId);
+    if (idx === -1) return null;
+    db.presupuestos[idx] = { ...db.presupuestos[idx], ...data, actualizadoEn: now() };
+    return db.presupuestos[idx];
+  },
+  delete: (id, userId) => {
+    const idx = db.presupuestos.findIndex(p => p.id === id && p.userId === userId);
+    if (idx === -1) return false;
+    db.presupuestos.splice(idx, 1);
+    return true;
+  }
+};
+
+// ─── Categorías ───────────────────────────────────────────────────────────────
+const categorias = {
+  findAll:  ()     => db.categorias,
+  findById: (id)   => db.categorias.find(c => c.id === id),
+  findByTipo: (tipo) => db.categorias.filter(c => c.tipo === tipo)
+};
+
+module.exports = { usuarios, transacciones, presupuestos, categorias };

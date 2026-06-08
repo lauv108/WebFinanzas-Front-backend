@@ -1,0 +1,208 @@
+import React, { useState, useCallback } from 'react';
+import { transaccionService } from '../services/api';
+import { useTransacciones, useCategorias, useMoneda } from '../hooks/useCustomHooks';
+import { useApp } from '../context/AppContext';
+import Modal from '../components/Modal';
+
+const FORM_INICIAL = { descripcion: '', monto: '', tipo: 'gasto', categoriaId: '', fecha: new Date().toISOString().split('T')[0], nota: '' };
+
+export default function Transacciones() {
+  const [modal, setModal]     = useState(false);
+  const [editando, setEdit]   = useState(null);
+  const [form, setForm]       = useState(FORM_INICIAL);
+  const [enviando, setEnv]    = useState(false);
+  const [filtros, setFiltros] = useState({});
+  const { data, recargar }    = useTransacciones(filtros);
+  const categorias             = useCategorias();
+  const formatCOP              = useMoneda();
+  const { notificar }          = useApp();
+
+  const abrirModal = (t = null) => {
+    setEdit(t);
+    setForm(t ? { descripcion: t.descripcion, monto: t.monto, tipo: t.tipo, categoriaId: t.categoriaId, fecha: t.fecha, nota: t.nota || '' } : FORM_INICIAL);
+    setModal(true);
+  };
+
+  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+
+  const handleSubmit = useCallback(async (e) => {
+    e.preventDefault();
+    setEnv(true);
+    try {
+      if (editando) {
+        await transaccionService.editar(editando.id, form);
+        notificar('Transacción actualizada');
+      } else {
+        await transaccionService.crear(form);
+        notificar('Transacción registrada');
+      }
+      setModal(false);
+      recargar();
+    } catch (err) {
+      notificar(err.response?.data?.error || 'Error al guardar', 'error');
+    } finally {
+      setEnv(false);
+    }
+  }, [form, editando, recargar, notificar]);
+
+  const eliminar = async (id) => {
+    if (!window.confirm('¿Eliminar esta transacción?')) return;
+    try {
+      await transaccionService.eliminar(id);
+      notificar('Transacción eliminada');
+      recargar();
+    } catch {
+      notificar('Error al eliminar', 'error');
+    }
+  };
+
+  const catsFiltradas = categorias.filter(c => !form.tipo || c.tipo === form.tipo);
+
+  const ingresos = data.filter(t => t.tipo === 'ingreso').reduce((s, t) => s + t.monto, 0);
+  const gastos   = data.filter(t => t.tipo === 'gasto').reduce((s, t) => s + t.monto, 0);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">💳 Transacciones</h1>
+          <p className="page-sub">Registra y gestiona todos tus movimientos</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => abrirModal()}>+ Nueva transacción</button>
+      </div>
+
+      {/* Resumen */}
+      <div className="grid-3" style={{ marginBottom: 24 }}>
+        <div className="card">
+          <p className="card-title">Total ingresos</p>
+          <p className="card-value green">{formatCOP(ingresos)}</p>
+        </div>
+        <div className="card">
+          <p className="card-title">Total gastos</p>
+          <p className="card-value red">{formatCOP(gastos)}</p>
+        </div>
+        <div className="card">
+          <p className="card-title">Balance</p>
+          <p className={`card-value ${(ingresos - gastos) >= 0 ? 'green' : 'red'}`}>{formatCOP(ingresos - gastos)}</p>
+        </div>
+      </div>
+
+      {/* Filtros */}
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div>
+            <label className="form-label">Tipo</label>
+            <select className="form-select" style={{ width: 140 }} value={filtros.tipo || ''}
+              onChange={e => setFiltros(f => ({ ...f, tipo: e.target.value || undefined }))}>
+              <option value="">Todos</option>
+              <option value="ingreso">Ingresos</option>
+              <option value="gasto">Gastos</option>
+            </select>
+          </div>
+          <div>
+            <label className="form-label">Desde</label>
+            <input type="date" className="form-input" style={{ width: 160 }} value={filtros.desde || ''}
+              onChange={e => setFiltros(f => ({ ...f, desde: e.target.value || undefined }))}/>
+          </div>
+          <div>
+            <label className="form-label">Hasta</label>
+            <input type="date" className="form-input" style={{ width: 160 }} value={filtros.hasta || ''}
+              onChange={e => setFiltros(f => ({ ...f, hasta: e.target.value || undefined }))}/>
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => setFiltros({})}>Limpiar filtros</button>
+        </div>
+      </div>
+
+      {/* Tabla */}
+      <div className="table-container">
+        <table>
+          <thead>
+            <tr><th>Descripción</th><th>Tipo</th><th>Monto</th><th>Categoría</th><th>Fecha</th><th>Acciones</th></tr>
+          </thead>
+          <tbody>
+            {data.length === 0 && (
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--text3)' }}>
+                No hay transacciones. ¡Registra la primera!
+              </td></tr>
+            )}
+            {data.map(t => {
+              const cat = categorias.find(c => c.id === t.categoriaId);
+              return (
+                <tr key={t.id}>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>{t.descripcion}</div>
+                    {t.nota && <div style={{ fontSize: '0.8rem', color: 'var(--text3)' }}>{t.nota}</div>}
+                  </td>
+                  <td><span className={`badge badge-${t.tipo === 'ingreso' ? 'green' : 'red'}`}>{t.tipo}</span></td>
+                  <td style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: t.tipo === 'ingreso' ? 'var(--green)' : 'var(--red)' }}>
+                    {t.tipo === 'ingreso' ? '+' : '-'}{formatCOP(t.monto)}
+                  </td>
+                  <td>{cat ? `${cat.icono} ${cat.nombre}` : '—'}</td>
+                  <td style={{ color: 'var(--text3)' }}>{t.fecha}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-secondary btn-sm" onClick={() => abrirModal(t)}>✏️</button>
+                      <button className="btn btn-danger btn-sm" onClick={() => eliminar(t.id)}>🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Modal */}
+      {modal && (
+        <Modal titulo={editando ? 'Editar transacción' : 'Nueva transacción'} onClose={() => setModal(false)}>
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label className="form-label">Descripción *</label>
+              <input className="form-input" name="descripcion" value={form.descripcion}
+                onChange={handleChange} placeholder="Ej: Mercado semanal" required />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="form-group">
+                <label className="form-label">Tipo *</label>
+                <select className="form-select" name="tipo" value={form.tipo} onChange={handleChange}>
+                  <option value="gasto">Gasto</option>
+                  <option value="ingreso">Ingreso</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Monto (COP) *</label>
+                <input className="form-input" type="number" name="monto" value={form.monto}
+                  onChange={handleChange} placeholder="50000" min="1" required />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="form-group">
+                <label className="form-label">Categoría *</label>
+                <select className="form-select" name="categoriaId" value={form.categoriaId} onChange={handleChange} required>
+                  <option value="">Seleccionar...</option>
+                  {catsFiltradas.map(c => <option key={c.id} value={c.id}>{c.icono} {c.nombre}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Fecha *</label>
+                <input className="form-input" type="date" name="fecha" value={form.fecha}
+                  onChange={handleChange} required />
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Nota (opcional)</label>
+              <input className="form-input" name="nota" value={form.nota}
+                onChange={handleChange} placeholder="Nota adicional..." />
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setModal(false)}>Cancelar</button>
+              <button type="submit" className="btn btn-primary" disabled={enviando}>
+                {enviando ? <><span className="spinner"/> Guardando...</> : (editando ? 'Actualizar' : 'Registrar')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  );
+}

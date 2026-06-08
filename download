@@ -1,0 +1,110 @@
+# 🚀 Guía para subir WebFinanzas a GitHub
+
+## Paso 1 — Crear el repositorio en GitHub
+
+1. Ve a https://github.com/new
+2. **Repository name:** `WebFinanzas`
+3. **Description:** `Aplicación web fullstack de finanzas personales - React + Node.js`
+4. Selecciona **Public**
+5. ❌ NO marques "Add a README" (ya tenemos uno)
+6. Haz clic en **Create repository**
+
+---
+
+## Paso 2 — Preparar tu computadora
+
+Abre la **terminal** (cmd en Windows, Terminal en Mac/Linux) y ejecuta:
+
+```bash
+# Verificar que tienes Git instalado
+git --version
+
+# Si no lo tienes, descárgalo en: https://git-scm.com
+```
+
+---
+
+## Paso 3 — Descomprimir y organizar los archivos
+
+1. Descarga el ZIP del proyecto desde Claude
+2. Descomprime en una carpeta llamada `WebFinanzas`
+3. La estructura debe verse así:
+```
+WebFinanzas/
+  ├── backend/
+  ├── frontend/
+  ├── .gitignore
+  └── README.md
+```
+
+---
+
+## Paso 4 — Inicializar Git y subir
+
+En la terminal, dentro de la carpeta `WebFinanzas`:
+
+```bash
+# 1. Inicializar repositorio local
+git init
+
+# 2. Agregar todos los archivos
+git add .
+
+# 3. Primer commit
+git commit -m "🚀 WebFinanzas v2.0 - Fullstack React + Node.js"
+
+# 4. Renombrar rama principal
+git branch -M main
+
+# 5. Conectar con GitHub (reemplaza TU_USUARIO con tu usuario de GitHub)
+git remote add origin https://github.com/TU_USUARIO/WebFinanzas.git
+
+# 6. Subir el código
+git push -u origin main
+```
+
+---
+
+## Paso 5 — Verificar en GitHub
+
+Ve a `https://github.com/TU_USUARIO/WebFinanzas` y deberías ver todos los archivos.
+
+---
+
+## 📝 Comandos útiles para el futuro
+
+```bash
+# Después de hacer cambios, subir actualizaciones:
+git add .
+git commit -m "descripción del cambio"
+git push
+
+# Ver estado de los archivos:
+git status
+
+# Ver historial de commits:
+git log --oneline
+```
+
+---
+
+## 🌐 Despliegue en producción (opcional)
+
+### Frontend → Vercel
+1. Ve a https://vercel.com y crea cuenta con GitHub
+2. Clic en "New Project" → importa `WebFinanzas`
+3. **Root Directory:** `frontend`
+4. Agrega variable de entorno: `REACT_APP_API_URL = URL_de_tu_backend`
+5. Deploy ✅
+
+### Backend → Railway
+1. Ve a https://railway.app y crea cuenta con GitHub
+2. "New Project" → "Deploy from GitHub repo"
+3. Selecciona `WebFinanzas`, **Root Directory:** `backend`
+4. Agrega variable: `JWT_SECRET = tu_secreto_seguro`
+5. Agrega variable: `FRONTEND_URL = URL_de_Vercel`
+6. Deploy ✅
+
+---
+
+*Proyecto WebFinanzas — Actividad 5 — Desarrollo de Aplicaciones Web*
